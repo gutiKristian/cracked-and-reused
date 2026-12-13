@@ -43,7 +43,26 @@ button{font:inherit;font-size:11px;letter-spacing:.16em;text-transform:uppercase
 button:hover{background:var(--blue)}
 #opts{margin-top:16px;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 #opts label{cursor:pointer;margin-right:1.4em}
-#replay{position:absolute;right:6%;top:5%;z-index:6;margin:0;padding:8px 12px;font-size:9px;display:none}
+canvas{touch-action:none}
+body.explore canvas{cursor:grab}
+body.explore #cap{display:inline-flex;background:rgba(233,231,225,.88);padding:8px 12px;margin-left:-12px;min-height:0}
+#tools{position:absolute;right:4%;top:4.5%;z-index:6;display:none;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:58%}
+body.explore #tools{display:flex}
+#tools button,.mini{margin:0;padding:8px 11px;font-size:9px}
+#tools button.on{background:var(--blue)}
+.mini{pointer-events:auto;margin-left:1.2em!important;padding:5px 9px!important;vertical-align:middle}
+#skip{margin-top:8px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#skip:hover{background:var(--blue);color:var(--paper);box-shadow:none}
+.pin{position:absolute;left:0;top:0;z-index:4;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;font-size:10px;
+  letter-spacing:0;display:none;box-shadow:0 0 0 2px var(--paper),0 2px 8px rgba(0,0,0,.25)}
+body.explore .pin{display:block}
+.pin.on{background:var(--blue)}
+#wipe{position:absolute;top:0;bottom:0;width:44px;margin-left:-22px;z-index:5;cursor:ew-resize;display:none;touch-action:none}
+#wipe::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--ink)}
+#wipe b{position:absolute;left:4px;top:50%;width:36px;height:36px;margin-top:-18px;border-radius:50%;background:var(--ink);color:var(--paper);
+  display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:400}
+#wipe span{position:absolute;top:17%;font-size:9px;letter-spacing:.14em;text-transform:uppercase;white-space:nowrap;background:var(--ink);color:var(--paper);padding:4px 8px}
+#wipe .l{right:30px}#wipe .r{left:30px}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
@@ -60,12 +79,14 @@ button:hover{background:var(--blue)}
     <div id="line"><div id="dots"></div></div>
     <div id="foot">1 lost site · 8 moves</div>
   </div>
-  <button id="replay">↻ Replay</button>
+  <div id="tools"><button id="bcmp">◐ Before / after</button><button id="breset">⟲ Reset view</button><button id="replay">↻ Replay film</button></div>
+  <div id="wipe"><span class="l">Before</span><span class="r">After</span><b>‹›</b></div>
   <div id="card">
     <p>Lost Sites · Olomouc, Czech Republic · #3322</p>
     <h1>CRACKED &amp; REUSED</h1>
     <p class="sub">Breaking old asphalt to let nature and materials begin a second life.</p>
     <button id="play">▶ Play with voice-over</button>
+    <button id="skip">Skip the film, explore the result →</button>
     <div id="opts">
       <label><input type="checkbox" id="mute"> captions only</label>
       <label><input type="checkbox" id="wide"> fill window (16:9)</label>
@@ -400,7 +421,7 @@ const ACT=[
    const mat=new THREE.LineDashedMaterial({color:0x3552d8,dashSize:1.6,gapSize:1.1,transparent:true,opacity:0});
    for(const[a,b]of[[[S.swing[0][0],1.5,S.swing[0][1]],W.vista[0]],[[SC[0],1.8,SC[1]],W.vista[0]],[[S.benches[8][0][0],1.2,S.benches[8][0][1]],W.vista[1]],[[S.cubes[0][0],1.2,S.cubes[0][1]],W.vista[1]]]){
      const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(...a),new THREE.Vector3(...b)]),mat);l.computeLineDistances();world.add(l)}
-   tw(mat,{opacity:.9},.8,1.6);tw(mat,{opacity:0},1.2,7.2);after(2.2,()=>flash(W.foundry,2.6,1.6));
+   W.vistaMat=mat;tw(mat,{opacity:.9},.8,1.6);tw(mat,{opacity:0},1.2,7.2);after(2.2,()=>flash(W.foundry,2.6,1.6));
    W.train.visible=true;tw(W.train.position,{x:200},18,2.5,k=>k)},
  ()=>{look(0,11,186,.6,3.2);tw(mix,{v:1},3.2,.6,eio);tw(cam,{phi:.8},26,3.4,k=>k);
    tw(hemi.groundColor,{r:.62,g:.6,b:.52},3,.6);
@@ -453,7 +474,7 @@ async function say(text,id,key){
 async function play(){
   const id=++run;if('speechSynthesis'in window)speechSynthesis.cancel();if(cur){cur.pause();cur=null}
   build();Object.assign(cam,{tx:50,tz:-9,span:54,phi:.5,el:.66});mval.v=86;$('mval').textContent='86%';
-  hemi.groundColor.set(0xd8d4cc);$('replay').style.display='none';$('card').classList.add('off');
+  hemi.groundColor.set(0xd8d4cc);exitExplore();$('card').classList.add('off');
   await wait(.7);
   for(let i=0;i<STEPS.length;i++){
     if(id!==run)return;setStep(i);ACT[i]();const t0=T;
@@ -462,13 +483,96 @@ async function play(){
     const min=[7,5.5,11.5,7,8,7.5,11,7.5,7,9][i];
     while(T-t0<min&&id===run)await wait(.2);
   }
-  if(id===run)$('replay').style.display='block';
+  if(id===run)enterExplore();
 }
 $('play').onclick=()=>{muted=$('mute').checked;useFiles=true;useVoice=!muted&&'speechSynthesis'in window;if(useVoice){voice=pickVoice();}play()};
 $('replay').onclick=()=>$('play').onclick();
 $('wide').onchange=e=>document.body.classList.toggle('wide',e.target.checked);
 if('speechSynthesis'in window){speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{voice=pickVoice()}}
-window.__dbg={jump:async n=>{run++;build();for(let i=0;i<=n;i++){setStep(i);ACT[i]();for(let k=0;k<700;k++){T+=.03;runTweens()}}},cam,get T(){return T},get W(){return W}};
+function jump(n){run++;build();for(let i=0;i<=n;i++){setStep(i);ACT[i]();for(let k=0;k<700;k++){T+=.03;runTweens()}}}
+window.__dbg={jump,cam,get T(){return T},get W(){return W}};
+
+/* ───────────── explore mode: once the film is over the model is yours ───────────── */
+const HINT='Drag to rotate. Scroll or pinch to zoom. Tap a number to see why it is there.';
+let explore=false,selI=-1,cmp=null,HS=[];const pins=[];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const kill=o=>{tweens=tweens.filter(t=>t.o!==o)};
+const cen=P=>P.reduce((a,p)=>[a[0]+p[0]/P.length,a[1]+p[1]/P.length],[0,0]);
+const glow=(...ms)=>ms.forEach(m=>{const e=m.userData.e;kill(e);e.hl=0;tw(e,{hl:1},.5);tw(e,{hl:0},1.4,2.6)});
+function spots(){
+  const ic=cen(S.island),e=S.roadArea.reduce((a,p)=>p[0]>a[0]?p:a),c=S.cycle[Math.floor(S.cycle.length*.62)];
+  return[  // s: which step it explains · p: where the pin sits · v: camera (tx,tz,span,phi,el) · hl: what lights up
+   {s:1,p:[e[0]-4,1,e[1]],v:[62,-10,96,.66,.66],hl:()=>glow(W.mLoop,W.mSlab)},
+   {s:2,p:[c[0],1,c[1]],v:[4,-4,124,.58,.66],hl:()=>flash(W.cycle,2.4,1.4)},
+   {s:3,p:[-30,1,-9],v:[-30,-9,46,.7,.66],hl:()=>glow(W.mSlab)},
+   {s:4,p:[-62,6,-8],v:[-54,-9,56,.56,.66],hl:()=>W.newTrees.forEach(t=>flash(t,2,1.4))},
+   {s:5,p:[ic[0],1,ic[1]],v:[66,-9,90,.6,.66],hl:()=>flash(W.white,2,1.2)},
+   {s:6,p:[SC[0],5,SC[1]],v:[SC[0],SC[1]-.5,14,-2.64,.5],hl:()=>after(1.6,()=>flash(W.wall,2.6,1.4))},
+   {s:7,p:[S.swing[0][0],5,S.swing[0][1]],v:[4,-13,25,.9,.55],hl:()=>W.furn.forEach(f=>flash(f,2,1.4))},
+   {s:8,p:[W.vista[0][0],17,W.vista[0][2]],v:[24,8,150,.7,.66],hl:()=>{flash(W.foundry,2.6,1.6);const m=W.vistaMat;kill(m);tw(m,{opacity:.9},.8,.8);tw(m,{opacity:0},1.2,7)}},
+  ]}
+function stopAudio(){run++;if(cur){cur.pause();cur=null}if('speechSynthesis'in window)speechSynthesis.cancel()}
+async function listen(i){
+  stopAudio();const id=run;
+  for(let k=0;k<STEPS[i].lines.length;k++){if(id!==run)return;
+    await new Promise(r=>{const a=new Audio(`audio/s${i}_${k}.mp3`);cur=a;a.onended=a.onerror=r;a.play().catch(r)})}
+}
+function sel(i){
+  stopAudio();
+  if(selI>=0&&HS[selI].s==6&&(i<0||HS[i].s!=6)){kill(W.roof.position);tw(W.roof.position,{y:2.88},.8,0,eio)}
+  selI=i;pins.forEach((b,k)=>b.classList.toggle('on',k===i));
+  if(i<0){$('tagt').textContent='EXPLORE';$('cap').textContent=HINT;$('label').innerHTML='<b>Cracked &amp; Reused</b>';return}
+  const h=HS[i],st=STEPS[h.s];
+  $('tagt').textContent=st.tag;$('cap').textContent=st.lines.join(' ');
+  $('label').innerHTML=st.label+'<button class="mini" id="listen">▶ Listen</button>';$('listen').onclick=()=>listen(h.s);
+  kill(cam);const[tx,tz,span,phi,el]=h.v;cam.phi=phi+Math.atan2(Math.sin(cam.phi-phi),Math.cos(cam.phi-phi));
+  look(tx,tz,span,phi,1.6,0,el);h.hl();
+  if(h.s==6){kill(W.roof.position);tw(W.roof.position,{y:7.6},1,1,eio)}   // lift the roof so the back wall can be seen
+}
+function compare(on){
+  if(on&&!cmp){const A=[world,W,mats],keep=tweens;world=null;build();mix.v=1;paint();   // a second copy of the site, left as it was
+    cmp={B:{world,W,mats},x:.5};[world,W,mats]=A;tweens=keep}
+  if(cmp){cmp.on=on;cmp.B.world.visible=false}
+  $('wipe').style.display=on?'block':'none';$('bcmp').classList.toggle('on',on);
+  $('mval').textContent=on?'86% → 52%':'52%';
+}
+function enterExplore(){
+  explore=true;document.body.classList.add('explore','wide');HS=spots();
+  if(!pins.length)HS.forEach((h,i)=>{const b=document.createElement('button');b.className='pin';b.textContent=h.s;b.title=STEPS[h.s].label.replace(/<[^>]+>/g,'');
+    b.onclick=()=>sel(selI===i?-1:i);frame.appendChild(b);pins.push(b)});
+  selI=-1;sel(-1);
+}
+function exitExplore(){
+  explore=false;document.body.classList.remove('explore');document.body.classList.toggle('wide',$('wide').checked);
+  if(cmp){scene.remove(cmp.B.world);cmp=null}$('wipe').style.display='none';$('bcmp').classList.remove('on');
+  selI=-1;pins.forEach(b=>b.classList.remove('on'));ptr.clear();
+}
+const pv=new THREE.Vector3();
+function placePins(){
+  if(!explore)return;const w=frame.clientWidth,h=frame.clientHeight,cut=cmp&&cmp.on?cmp.x*w:-1;
+  if(cut>=0)$('wipe').style.left=cut+'px';
+  HS.forEach((s,i)=>{pv.set(...s.p).project(camera);const x=(pv.x+1)/2*w,y=(1-pv.y)/2*h;
+    pins[i].style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;pins[i].style.visibility=x<cut?'hidden':'visible'})
+}
+function pan(dx,dy){
+  const u=(camera.right-camera.left)/frame.clientWidth,m=camera.matrixWorld.elements,s=Math.hypot(m[4],m[6])||1;
+  cam.tx=clamp(cam.tx-m[0]*dx*u+m[4]/s*dy*u/s,-125,125);cam.tz=clamp(cam.tz-m[2]*dx*u+m[6]/s*dy*u/s,-60,75);
+}
+const ptr=new Map();let moved=0,pinch=0;
+canvas.addEventListener('pointerdown',e=>{if(!explore)return;canvas.setPointerCapture(e.pointerId);
+  ptr.set(e.pointerId,{x:e.clientX,y:e.clientY,pan:e.button>0||e.shiftKey});if(ptr.size==1)moved=0;pinch=0;kill(cam)});
+canvas.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(ptr.size==1){if(p.pan)pan(dx,dy);else{cam.phi-=dx*.006;cam.el=clamp(cam.el+dy*.005,.16,1.5)}}
+  else{const[a,b]=[...ptr.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)cam.span=clamp(cam.span*pinch/d,10,260);pinch=d;pan(dx/2,dy/2)}});
+for(const ev of['pointerup','pointercancel'])canvas.addEventListener(ev,e=>{if(ptr.delete(e.pointerId)){pinch=0;if(ev=='pointerup'&&moved<6&&!ptr.size&&selI>=0)sel(-1)}});
+canvas.addEventListener('wheel',e=>{if(!explore)return;e.preventDefault();kill(cam);cam.span=clamp(cam.span*Math.exp(e.deltaY*.0012),10,260)},{passive:false});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+{const w=$('wipe');w.addEventListener('pointerdown',e=>w.setPointerCapture(e.pointerId));
+ w.addEventListener('pointermove',e=>{if(!cmp||!w.hasPointerCapture(e.pointerId))return;const r=frame.getBoundingClientRect();cmp.x=clamp((e.clientX-r.left)/r.width,.04,.96)})}
+$('bcmp').onclick=()=>compare(!(cmp&&cmp.on));
+$('breset').onclick=()=>{sel(-1);kill(cam);cam.phi=.7+Math.atan2(Math.sin(cam.phi-.7),Math.cos(cam.phi-.7));look(0,11,186,.7,1.6)};
+$('skip').onclick=()=>{stopAudio();exitExplore();hemi.groundColor.set(0xd8d4cc);mval.v=86;$('card').classList.add('off');jump(9);enterExplore()};
 
 /* ───────────── loop ───────────── */
 build();
@@ -477,9 +581,17 @@ function tick(now){
   const dt=Math.min(.25,(now-last)/1000);last=now;T+=dt;runTweens();paint();
   {const b=W.bus;if(W.busWait>0)W.busWait-=dt;else{const du=W.busStopU-busU,st=dt*8/W.busLen*Math.max(.12,Math.min(1,Math.abs(du)/.035));
     if(du>0&&du<=st*1.01){busU=W.busStopU;W.busWait=6}else{busU+=st;if(busU>=1)busU=0}}
-   const q=W.busPath.getPointAt(busU),t=W.busPath.getTangentAt(busU);b.position.set(q.x,.2,q.z);b.rotation.y=Math.atan2(-t.z,t.x);b.visible=Math.abs(q.x)<110}
+   const q=W.busPath.getPointAt(busU),t=W.busPath.getTangentAt(busU);b.position.set(q.x,.2,q.z);b.rotation.y=Math.atan2(-t.z,t.x);b.visible=Math.abs(q.x)<110;
+   if(cmp){const o=cmp.B.W.bus;o.position.copy(b.position);o.rotation.y=b.rotation.y;o.visible=b.visible}}
   if(W.riders)for(const p of W.riders){p.userData.u=(p.userData.u+p.userData.v*dt+1)%1;const q=W.cyc.getPointAt(p.userData.u),t=W.cyc.getTangentAt(p.userData.u);p.position.set(q.x,.3,q.z);p.rotation.y=Math.atan2(-t.z,t.x)}
-  fit();renderer.render(scene,camera);requestAnimationFrame(tick);
+  fit();
+  if(cmp&&cmp.on){const w=frame.clientWidth,h=frame.clientHeight,x=Math.round(cmp.x*w),B=cmp.B.world;   // before on the left, after on the right
+    renderer.setScissorTest(true);
+    B.visible=true;world.visible=false;renderer.setScissor(0,0,x,h);renderer.render(scene,camera);
+    B.visible=false;world.visible=true;renderer.setScissor(x,0,w-x,h);renderer.render(scene,camera);
+    renderer.setScissorTest(false);
+  }else renderer.render(scene,camera);
+  placePins();requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
 </script>
